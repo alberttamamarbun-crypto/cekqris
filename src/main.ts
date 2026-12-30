@@ -107,10 +107,10 @@ function initTilt(scope: HTMLElement): void {
   }
 }
 
-const NAV_ITEMS: Array<{ route: Route; label: string; href: string }> = [
+const NAV_ITEMS: Array<{ route: Route; label: string; href: string; shortLabel?: string }> = [
   { route: 'beranda', label: 'Beranda', href: '#/' },
   { route: 'pesan', label: 'Cek Pesan', href: '#/pesan' },
-  { route: 'tertipu', label: 'Sudah terlanjur tertipu', href: '#/tertipu' },
+  { route: 'tertipu', label: 'Sudah terlanjur tertipu', shortLabel: 'Tertipu', href: '#/tertipu' },
   { route: 'privasi', label: 'Privasi', href: '#/privasi' },
 ];
 
@@ -134,11 +134,6 @@ function navigate(hash: string): void {
   } else {
     location.hash = hash;
   }
-}
-
-function handleDecodedText(text: string): void {
-  lastScan = { raw: text, result: parseQris(text) };
-  navigate('#/hasil');
 }
 
 function renderHeader(route: Route): HTMLElement {
@@ -173,7 +168,15 @@ function renderHeader(route: Route): HTMLElement {
   nav.setAttribute('aria-label', 'Navigasi utama');
 
   for (const item of NAV_ITEMS) {
-    const anchor = link(item.label, item.href, 'nav-link');
+    const anchor = link(item.shortLabel ? '' : item.label, item.href, 'nav-link');
+    if (item.shortLabel) {
+      anchor.setAttribute('aria-label', item.label);
+      const full = el('span', item.label, 'nav-label-full');
+      full.setAttribute('aria-hidden', 'true');
+      const short = el('span', item.shortLabel, 'nav-label-short');
+      short.setAttribute('aria-hidden', 'true');
+      anchor.append(full, short);
+    }
     if (item.route === route) {
       anchor.classList.add('active');
       anchor.setAttribute('aria-current', 'page');
@@ -191,16 +194,39 @@ function renderBeranda(main: HTMLElement): void {
   const hero = el('section', undefined, 'hero scan-frame');
   const heroCopy = el('div', undefined, 'hero-copy');
   heroCopy.append(
-    el('h1', 'Cek isi kode QR sebelum membayar.'),
+    el('p', 'Pemeriksa QRIS · Semua proses berjalan di browser Anda', 'hero-kicker'),
+    el('h1', 'Cek isi kode QR sebelum Anda membayar.', 'hero-title'),
     el(
       'p',
       'Pindai kamera atau unggah gambar QR, lalu cocokkan merchant dan nominal sebelum melanjutkan pembayaran.',
-      'lead'
+      'hero-lead'
     )
   );
 
+  const heroActions = el('div', undefined, 'hero-actions');
+  const heroScanBtn = button('Pindai kode QR', 'btn btn-primary btn-lg', () => {
+    void toggleCamera();
+  });
+  heroScanBtn.prepend(icon('qr'));
+  heroActions.append(heroScanBtn);
+  heroCopy.append(heroActions);
+
+  const stats = el('div', undefined, 'hero-stats');
+  const makeStat = (value: string, label: string): HTMLElement => {
+    const stat = el('div', undefined, 'stat');
+    stat.append(el('span', value, 'stat-value'), el('span', label, 'stat-label'));
+    return stat;
+  };
+  stats.append(
+    makeStat('Di browser', 'Pemindaian lokal'),
+    makeStat('Tidak terkirim', 'Data tidak ke server'),
+    makeStat('Hasil langsung', 'Cocokkan sebelum bayar')
+  );
+  heroCopy.append(stats);
+
   const heroVisual = el('div', undefined, 'hero-visual');
   heroVisual.setAttribute('aria-hidden', 'true');
+  heroVisual.dataset.tilt = '';
   const phone = el('div', undefined, 'phone');
   const phoneScreen = el('div', undefined, 'phone-screen');
   phoneScreen.append(qrIllustration(), el('div', undefined, 'scan-line'));
@@ -209,16 +235,65 @@ function renderBeranda(main: HTMLElement): void {
   hero.append(heroCopy, heroVisual);
 
   const card = el('section', undefined, 'card scan-card');
-  card.dataset.tilt = '';
-  const cardTitle = el('h2', 'Pindai kode QR');
+  card.setAttribute('aria-busy', 'false');
+
+  const cardHead = el('div', undefined, 'scan-card-head');
+  const cardIcon = el('span', undefined, 'scan-card-icon');
+  cardIcon.setAttribute('aria-hidden', 'true');
+  cardIcon.append(icon('qr'));
+  const cardHeading = el('div', undefined, 'scan-card-heading');
+  cardHeading.append(
+    el('h2', 'Pindai kode QR'),
+    el('p', 'Kamera atau unggah gambar QR', 'scan-card-sub')
+  );
+  cardHead.append(cardIcon, cardHeading);
 
   const reader = el('div', undefined, 'reader');
   reader.id = 'qr-reader';
   reader.hidden = true;
 
+  const preview = el('div', undefined, 'scan-preview');
+  for (const cls of ['scan-corner tl', 'scan-corner tr', 'scan-corner bl', 'scan-corner br']) {
+    const corner = el('div', undefined, cls);
+    preview.append(corner);
+  }
+  const states = el('div', undefined, 'scan-states');
+  preview.append(reader);
+  const scanLine = el('div', undefined, 'scan-line');
+  preview.append(scanLine, states);
+
+  const scanState = (kind: string, iconName: IconName, title: string, text: string): HTMLElement => {
+    const panel = el('div', undefined, `scan-state scan-state--${kind}`);
+    panel.hidden = kind !== 'idle';
+    const iconWrap = el('span', undefined, 'scan-state-icon');
+    iconWrap.append(icon(iconName));
+    panel.append(iconWrap, el('h3', title), el('p', text, 'scan-state-text'));
+    states.append(panel);
+    return panel;
+  };
+
+  scanState('idle', 'qr', 'Siap memindai', 'Arahkan kamera ke kode QR atau unggah gambar QR.');
+  scanState('scanning', 'qr', 'Memindai...', 'Tahan posisi kamera tetap hingga kode terbaca.');
+  scanState('success', 'check', 'Kode terbaca', 'Memproses hasil pindai...');
+
+  const errorPanel = scanState('error', 'alert', 'Gagal membaca', 'Coba angolkan ulang kamera atau unggah gambar QR.');
+  errorPanel.classList.add('scan-state--error-actions');
+  const retryBtn = button('Coba lagi', 'btn btn-primary', () => {
+    void toggleCamera();
+  });
+  retryBtn.style.minHeight = '40px';
+  retryBtn.style.padding = '8px 14px';
+  retryBtn.style.fontSize = '0.88rem';
+  const errorActions = el('div', undefined, 'scan-state-actions');
+  errorActions.append(retryBtn);
+  errorPanel.append(errorActions);
+
   const status = el('p', undefined, 'status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
+
+  const errorStatus = el('p', undefined, 'status error-text');
+  errorStatus.setAttribute('role', 'alert');
 
   const actions = el('div', undefined, 'actions scan-actions');
   const cameraBtn = el('button', undefined, 'btn btn-primary btn-lg btn-block');
@@ -252,15 +327,52 @@ function renderBeranda(main: HTMLElement): void {
     status.textContent = message;
   }
 
+  function setError(message: string): void {
+    errorStatus.textContent = message;
+  }
+
+  function setScanState(state: 'idle' | 'scanning' | 'success' | 'error'): void {
+    card.dataset.state = state;
+    preview.classList.toggle('scanning', state === 'scanning');
+    for (const panel of states.querySelectorAll<HTMLElement>('.scan-state')) {
+      panel.hidden = !panel.classList.contains(`scan-state--${state}`);
+    }
+    cameraBtn.disabled = state === 'scanning';
+    uploadBtn.disabled = state === 'scanning';
+    card.setAttribute('aria-busy', state === 'scanning' ? 'true' : 'false');
+    switch (state) {
+      case 'scanning':
+        setStatus('Memindai arahkan kamera ke kode QR.');
+        break;
+      case 'success':
+        setStatus('Kode QR terbaca.');
+        break;
+      case 'idle':
+        setStatus('');
+        break;
+    }
+  }
+
+  async function handleDecodedText(text: string): Promise<void> {
+    lastScan = { raw: text, result: parseQris(text) };
+    setScanState('success');
+    setStatus('Kode QR terbaca.');
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    navigate('#/hasil');
+  }
+
   function updateButtons(): void {
     cameraLabel.textContent = cameraOn ? 'Hentikan kamera' : 'Pindai kode QR';
     cameraBtn.disabled = busy;
     uploadBtn.disabled = busy;
+    card.setAttribute('aria-busy', busy ? 'true' : 'false');
   }
 
   function hideReader(): void {
     reader.classList.remove('active');
     reader.hidden = true;
+    preview.classList.remove('scanning');
+    setScanState('idle');
   }
 
   async function stopCamera(message: string | null): Promise<void> {
@@ -276,9 +388,12 @@ function renderBeranda(main: HTMLElement): void {
   async function startCamera(): Promise<void> {
     if (busy) return;
     busy = true;
+    setError('');
     updateButtons();
     reader.hidden = false;
     reader.classList.add('active');
+    preview.classList.add('scanning');
+    setScanState('scanning');
     setStatus('Menunggu izin kamera...');
 
     const result = await scanner.start(handleDecodedText);
@@ -289,8 +404,10 @@ function renderBeranda(main: HTMLElement): void {
     if (!result.ok) {
       cameraOn = false;
       hideReader();
+      setStatus('');
       if (!result.cancelled) {
-        setStatus(result.error);
+        setError(result.error);
+        setScanState('error');
       }
       updateButtons();
       return;
@@ -304,6 +421,7 @@ function renderBeranda(main: HTMLElement): void {
   async function toggleCamera(): Promise<void> {
     if (busy) return;
     if (cameraOn || scanner.isActive) {
+      setError('');
       await stopCamera('Kamera dimatikan.');
     } else {
       await startCamera();
@@ -313,11 +431,13 @@ function renderBeranda(main: HTMLElement): void {
   async function processFile(file: File): Promise<void> {
     if (busy) return;
     if (!file.type.startsWith('image/')) {
-      setStatus(IMAGE_ERROR);
+      setStatus('');
+      setError(IMAGE_ERROR);
       return;
     }
 
     busy = true;
+    setError('');
     updateButtons();
 
     if (cameraOn || scanner.isActive) {
@@ -334,7 +454,9 @@ function renderBeranda(main: HTMLElement): void {
     updateButtons();
 
     if (!result.ok) {
-      setStatus(result.error);
+      setScanState('error');
+      setStatus('');
+      setError(result.error);
       return;
     }
 
@@ -350,17 +472,15 @@ function renderBeranda(main: HTMLElement): void {
     }
   });
 
-  card.append(
-    cardTitle,
-    reader,
-    actions,
-    fileInput,
-    status,
-    el('p', 'Pemindaian berjalan di browser Anda.', 'hint')
-  );
+  const scanHint = el('p', undefined, 'hint scan-hint');
+  const hintIcon = el('span', undefined, 'hint-icon');
+  hintIcon.setAttribute('aria-hidden', 'true');
+  hintIcon.append(icon('check'));
+  scanHint.append(hintIcon, el('span', 'Pemindaian berjalan di browser Anda.'));
+
+  card.append(cardHead, preview, actions, fileInput, status, errorStatus, scanHint);
 
   const stepsSection = el('section', undefined, 'steps-section');
-  stepsSection.dataset.tilt = '';
   stepsSection.append(el('h2', 'Cara pakai'));
   const steps = el('ol', undefined, 'steps');
   steps.dataset.reveal = '';
@@ -424,8 +544,8 @@ function renderBeranda(main: HTMLElement): void {
       text: 'Teks sebelum @ bukan bagian dari domain tujuan dan bisa menyesatkan.',
     },
   ];
-  for (const item of modusItems) {
-    const modusItem = el('li', undefined, 'modus-item');
+  for (const [modusIndex, item] of modusItems.entries()) {
+    const modusItem = el('li', undefined, `modus-item${modusIndex % 2 === 1 ? ' modus-item--alt' : ''}`);
     const modusIcon = el('span', undefined, 'modus-icon');
     modusIcon.append(icon(item.icon));
     const modusBody = el('div', undefined, 'modus-body');
@@ -440,7 +560,11 @@ function renderBeranda(main: HTMLElement): void {
   faqSection.setAttribute('aria-labelledby', 'faq-title');
   const faqTitle = el('h2', 'Pertanyaan singkat');
   faqTitle.id = 'faq-title';
-  faqSection.append(faqTitle);
+  const faqIntro = el('div', undefined, 'faq-intro');
+  faqIntro.append(
+    faqTitle,
+    el('p', 'Jawaban singkat soal cara kerja dan batasan CekQRIS.', 'section-lead')
+  );
   const faqList = el('div', undefined, 'faq-list');
   const faqItems: Array<[string, string]> = [
     [
@@ -469,7 +593,7 @@ function renderBeranda(main: HTMLElement): void {
     details.append(el('summary', question), el('p', answer));
     faqList.append(details);
   }
-  faqSection.append(faqList);
+  faqSection.append(faqIntro, faqList);
 
   layout.append(hero, card, stepsSection, modusSection, faqSection);
   main.append(layout);
@@ -478,7 +602,6 @@ function renderBeranda(main: HTMLElement): void {
 function renderQrisResult(data: QrisData): HTMLElement {
   const summary = summarizeQris(data);
   const card = el('section', undefined, 'card receipt result-reveal');
-  card.dataset.tilt = '';
 
   const title = el('h2', 'Terdeteksi QRIS', 'receipt-title');
   const titleIcon = el('span', undefined, 'receipt-title-icon');
@@ -569,7 +692,6 @@ function renderUrlCheck(card: HTMLElement, raw: string): void {
 
 function renderNonQris(raw: string, error: string): HTMLElement {
   const card = el('section', undefined, 'card warning-card result-reveal');
-  card.dataset.tilt = '';
   const banner = el('div', undefined, 'alert-banner');
   banner.append(icon('alert', 'alert-icon'), el('h2', 'Tidak dikenali sebagai QRIS', 'alert-title'));
   card.append(banner, el('p', error, 'status'));
@@ -589,7 +711,6 @@ function renderHasil(main: HTMLElement): void {
 
   if (!lastScan) {
     const empty = el('section', undefined, 'card empty-card result-reveal');
-    empty.dataset.tilt = '';
     const emptyIcon = el('div', undefined, 'empty-icon');
     emptyIcon.append(icon('qr'));
     empty.append(
@@ -613,7 +734,6 @@ function renderPesan(main: HTMLElement): void {
   main.append(el('h1', 'Cek Pesan'));
 
   const card = el('section', undefined, 'card prose-card');
-  card.dataset.tilt = '';
 
   const label = el('label', 'Tempel pesan WhatsApp atau SMS', 'field-label message-label');
   label.htmlFor = 'message-text';
@@ -623,17 +743,24 @@ function renderPesan(main: HTMLElement): void {
   input.rows = 6;
   input.spellcheck = false;
   input.placeholder = 'Tempel teks pesan di sini...';
+  input.setAttribute('aria-describedby', 'message-hint message-error');
+
+  const errorEl = el('p', undefined, 'status field-error');
+  errorEl.id = 'message-error';
+  errorEl.setAttribute('role', 'alert');
 
   const results = el('div', undefined, 'message-results');
   results.setAttribute('aria-live', 'polite');
 
   const actions = el('div', undefined, 'actions');
   const checkBtn = button('Periksa pesan', 'btn btn-primary', () => {
-    renderMessageFindings(results, input.value);
+    renderMessageFindings(results, input, errorEl);
   });
   const clearBtn = button('Kosongkan', 'btn', () => {
     input.value = '';
     results.replaceChildren();
+    errorEl.textContent = '';
+    input.removeAttribute('aria-invalid');
     input.focus();
   });
   actions.append(checkBtn, clearBtn);
@@ -643,19 +770,36 @@ function renderPesan(main: HTMLElement): void {
     'Pemeriksaan berjalan di browser Anda. Pesan tidak disimpan dan tidak dikirim ke server.',
     'hint'
   );
+  hint.id = 'message-hint';
 
-  card.append(label, input, actions, hint, results);
+  input.addEventListener('input', () => {
+    if (input.getAttribute('aria-invalid') === 'true') {
+      input.removeAttribute('aria-invalid');
+      errorEl.textContent = '';
+    }
+  });
+
+  card.append(label, input, errorEl, actions, hint, results);
   main.append(card);
 }
 
-function renderMessageFindings(container: HTMLElement, text: string): void {
-  const outcome = checkMessage(text);
+function renderMessageFindings(
+  container: HTMLElement,
+  input: HTMLTextAreaElement,
+  errorEl: HTMLElement
+): void {
+  const outcome = checkMessage(input.value);
   container.replaceChildren();
 
   if (!outcome.ok) {
-    container.append(el('p', outcome.error, 'status'));
+    errorEl.textContent = outcome.error;
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
     return;
   }
+
+  errorEl.textContent = '';
+  input.removeAttribute('aria-invalid');
 
   if (outcome.flags.length === 0) {
     container.append(el('p', MESSAGE_NO_FINDINGS_TEXT, 'none-found'));
@@ -682,7 +826,6 @@ function renderTertipu(main: HTMLElement): void {
   let selected: IncidentKind = 'link';
 
   const card = el('section', undefined, 'card prose-card');
-  card.dataset.tilt = '';
   card.append(
     el(
       'p',
@@ -730,7 +873,6 @@ function renderTertipu(main: HTMLElement): void {
   card.append(fieldset, emergency, actions);
 
   const draftCard = el('section', undefined, 'card prose-card');
-  draftCard.dataset.tilt = '';
   draftCard.append(
     el('h2', 'Draf kronologi'),
     el(
@@ -790,7 +932,6 @@ function renderTertipu(main: HTMLElement): void {
 function renderPrivasi(main: HTMLElement): void {
   main.append(el('h1', 'Privasi'));
   const card = el('section', undefined, 'card prose-card');
-  card.dataset.tilt = '';
   const points = [
     'Pemrosesan kode QR dilakukan di browser Anda. Gambar yang diunggah dan hasil pindai kamera tidak dikirim ke server.',
     'Kamera hanya digunakan saat Anda menekan tombol pindai, dan dimatikan setelah kode QR terbaca atau saat Anda berpindah halaman.',
@@ -815,6 +956,14 @@ function renderRoute(): void {
 
   const shell = el('div', undefined, 'shell');
   const main = el('main', undefined, 'main');
+  main.id = 'main-content';
+  main.tabIndex = -1;
+
+  const skipLink = link('Lewati ke konten utama', '#main-content', 'skip-link');
+  skipLink.addEventListener('click', (event) => {
+    event.preventDefault();
+    main.focus();
+  });
 
   switch (route) {
     case 'beranda':
@@ -834,13 +983,26 @@ function renderRoute(): void {
       break;
   }
 
-  const footer = el(
-    'footer',
-    'Hasil pemeriksaan hanya berdasarkan data yang Anda berikan dan tidak menggantikan verifikasi resmi.',
-    'site-footer'
+  const footer = el('footer', undefined, 'site-footer');
+  const footerBrand = el('div', undefined, 'footer-brand');
+  const footerMark = el('span', undefined, 'footer-mark');
+  footerMark.setAttribute('aria-hidden', 'true');
+  footerMark.append(icon('qr'));
+  footerBrand.append(
+    footerMark,
+    el('span', 'CekQRIS'),
+    el('p', 'Pemeriksaan di browser, tidak ke server.', 'footer-tagline')
+  );
+  footer.append(
+    footerBrand,
+    el(
+      'p',
+      'Hasil pemeriksaan hanya berdasarkan data yang Anda berikan dan tidak menggantikan verifikasi resmi.',
+      'footer-note'
+    )
   );
 
-  shell.append(renderHeader(route), main, footer);
+  shell.append(skipLink, renderHeader(route), main, footer);
   root.replaceChildren(shell);
   initTilt(shell);
   setupReveal(shell);
