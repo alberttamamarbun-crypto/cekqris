@@ -312,16 +312,24 @@ function renderTertipu(main: HTMLElement): void {
   );
 
   const steps = el('ol', undefined, 'steps');
-  const items = [
-    'Segera hubungi bank atau penyelenggara pembayaran yang Anda gunakan dan sampaikan bahwa ada transaksi yang tidak Anda inginkan.',
+  for (const text of [
+    'Hubungi bank atau e-wallet Anda melalui kontak resmi: aplikasi resmi, situs resmi, atau nomor layanan pelanggan yang tertera di aplikasi/kartu Anda. Jangan memakai nomor atau tautan yang tertera pada kode QR tersebut.',
     'Simpan bukti: tangkapan layar kode QR, riwayat transaksi, nama merchant, nominal, dan waktu transaksi.',
-    'Laporkan ke kanal resmi bank atau penyelenggara pembayaran, dan bila perlu ke pihak berwenang.',
+    'Ganti PIN dan password akun pembayaran Anda, terutama jika Anda sempat memasukkannya di halaman atau aplikasi yang mencurigakan.',
+    'Laporkan ke bank atau e-wallet melalui kanal resminya, lalu laporkan juga ke OJK melalui iasc.ojk.go.id.',
     'Jangan memberikan kode OTP, PIN, atau data pribadi kepada siapa pun.',
-  ];
-  for (const text of items) {
+  ]) {
     steps.append(el('li', text));
   }
   card.append(steps);
+
+  const reportLink = link('Buka iasc.ojk.go.id', 'https://iasc.ojk.go.id', 'btn');
+  reportLink.target = '_blank';
+  reportLink.rel = 'noopener noreferrer';
+  const actions = el('div', undefined, 'actions');
+  actions.append(reportLink);
+  card.append(actions);
+
   main.append(card);
 }
 
