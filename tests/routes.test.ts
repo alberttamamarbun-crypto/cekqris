@@ -9,6 +9,11 @@ test('Rute hash dikenali', () => {
   expect(parseRoute('#/privasi')).toBe('privasi');
 });
 
+test('Rute Cek Pesan dikenali', () => {
+  expect(parseRoute('#/pesan')).toBe('pesan');
+  expect(parseRoute('#/cek-pesan')).toBe('pesan');
+});
+
 test('Rute tidak dikenal kembali ke beranda', () => {
   expect(parseRoute('#/tidak-ada')).toBe('beranda');
   expect(parseRoute('#/hasil?x=1')).toBe('hasil');

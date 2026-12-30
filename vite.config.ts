@@ -13,8 +13,8 @@ export default defineConfig({
         lang: 'id',
         start_url: '/',
         scope: '/',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        theme_color: '#0e5a63',
+        background_color: '#eef2ec',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
