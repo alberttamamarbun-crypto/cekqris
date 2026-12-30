@@ -1,9 +1,7 @@
 import { expect, test } from 'vitest';
 import { crcHex } from '../src/crc16';
 import { parseQris } from '../src/qris';
-
-const QRIS_FIKTIF =
-  '00020101021226200016ID.CO.FIKTIF.WWW5204581253033605802ID5914TOKO FIKTIF 016007JAKARTA630443D9';
+import { QRIS_FIKTIF } from './fixtures';
 
 test('QRIS valid diterima', () => {
   const result = parseQris(QRIS_FIKTIF);
