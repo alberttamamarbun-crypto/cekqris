@@ -1,0 +1,5 @@
+// CekQRIS - Entry point
+const app = document.getElementById('app');
+if (app) {
+  app.textContent = 'CekQRIS Siap';
+}
