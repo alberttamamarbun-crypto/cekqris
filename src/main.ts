@@ -5,6 +5,7 @@ import { parseQris, type QrisData, type QrisResult } from './qris';
 import { parseRoute, type Route } from './routes';
 import { QrScanner } from './scanner';
 import { IMAGE_ERROR } from './scanner-errors';
+import { NO_FINDINGS_TEXT, analyzeUrl, isLikelyUrl } from './url-check';
 
 const appRoot = document.getElementById('app');
 if (!appRoot) {
@@ -243,16 +244,42 @@ function renderQrisResult(data: QrisData): HTMLElement {
   return card;
 }
 
+function renderUrlCheck(card: HTMLElement, raw: string): void {
+  if (!isLikelyUrl(raw)) return;
+
+  card.append(el('h3', 'Pemeriksaan Tautan', 'section-title'));
+  const outcome = analyzeUrl(raw);
+
+  if (!outcome.ok) {
+    card.append(el('p', outcome.error, 'status'));
+    return;
+  }
+
+  if (outcome.flags.length === 0) {
+    card.append(el('p', NO_FINDINGS_TEXT, 'none-found'));
+    return;
+  }
+
+  const list = el('ul', undefined, 'flag-list');
+  for (const flag of outcome.flags) {
+    const item = el('li', undefined, 'flag-item');
+    item.append(el('strong', flag.label), el('span', flag.reason, 'flag-reason'));
+    list.append(item);
+  }
+  card.append(list);
+}
+
 function renderNonQris(raw: string, error: string): HTMLElement {
   const card = el('section', undefined, 'card');
-  card.append(
-    el('h2', 'Tidak Dikenali sebagai QRIS'),
-    el('p', error, 'status'),
-    el('p', 'Isi kode QR ditampilkan sebagai teks apa adanya:')
-  );
+  card.append(el('h2', 'Tidak Dikenali sebagai QRIS'), el('p', error, 'status'));
 
-  const rawBox = el('pre', raw, 'raw-text');
-  card.append(rawBox, el('p', 'Tautan tidak dibuka otomatis.', 'hint'));
+  renderUrlCheck(card, raw);
+
+  card.append(
+    el('p', 'Isi kode QR ditampilkan sebagai teks apa adanya:'),
+    el('pre', raw, 'raw-text'),
+    el('p', 'Tautan tidak dibuka otomatis.', 'hint')
+  );
   return card;
 }
 

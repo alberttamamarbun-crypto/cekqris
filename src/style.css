@@ -236,6 +236,49 @@ h3 {
   color: var(--accent-color);
 }
 
+.section-title {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+
+.flag-list {
+  list-style: none;
+  margin: 10px 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.flag-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-color);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background-color: rgba(248, 113, 113, 0.08);
+}
+
+.flag-item strong {
+  color: var(--danger-color);
+}
+
+.flag-reason {
+  color: var(--text-color);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.none-found {
+  margin: 10px 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  line-height: 1.5;
+  font-size: 0.9rem;
+}
+
 .steps {
   margin: 0;
   padding-left: 20px;
